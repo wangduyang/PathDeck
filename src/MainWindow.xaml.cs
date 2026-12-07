@@ -5,6 +5,7 @@ using System.Text.Json;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
+using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Shell;
@@ -782,7 +783,8 @@ public partial class MainWindow : Window
             Report("网络位置或可移动驱动器上的文件，请在 Windows 资源管理器中处理。");
             return;
         }
-        if (!PathDeckDialogs.Confirm(this, "删除所选项目？", $"将删除选中的 {paths.Length} 项，优先移到回收站。Windows 可能要求确认永久删除，请留意系统提示。", "继续", "取消")) return;
+        if (!PathDeckDialogs.Confirm(this, "删除所选项目？", $"确认后将批量删除选中的 {paths.Length} 项，优先移到回收站。若无法回收，Windows 会提示确认永久删除。", "继续", "取消")) return;
+        var ownerHandle = new WindowInteropHelper(this).Handle;
         var elapsed = Stopwatch.StartNew();
         var currentIndex = 0;
 
@@ -807,7 +809,7 @@ public partial class MainWindow : Window
         try
         {
             await Perform("正在删除…",
-                () => FileOperations.Recycle(paths, index => Volatile.Write(ref currentIndex, index)), tab, result =>
+                () => FileOperations.Recycle(paths, ownerHandle, index => Volatile.Write(ref currentIndex, index)), tab, result =>
             {
                 timer.Stop();
                 RecycleProgressText.Text = "正在更新文件列表…";

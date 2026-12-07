@@ -38,33 +38,56 @@ internal static class FileSearchChecks
         var pending = Path.Combine(root, "pending-file.txt");
         var untouched = Path.Combine(root, "untouched-file.txt");
         foreach (var path in new[] { first, failure, pending, untouched }) File.WriteAllText(path, "fixture");
-        var order = new List<int>();
-        var requests = new List<(string Path, bool Directory, UIOption Dialogs, RecycleOption Recycle, UICancelOption Cancel)>();
-        var result = FileOperations.Recycle([first, folder, failure, pending, untouched], order.Add,
-            (path, directory, dialogs, recycle, cancel) =>
-            {
-                requests.Add((path, directory, dialogs, recycle, cancel));
-                if (path == failure) throw new IOException("simulated access failure");
-                if (path == pending) throw new OperationCanceledException();
-            });
-        Check(result.Completed == 2 && result.Canceled && result.Remaining.SequenceEqual([failure, pending, untouched]) && result.Errors.Length == 1,
-            "Deletion cancellation must preserve completed count, prior failures and unprocessed items.");
-        Check(order.SequenceEqual([0, 1, 2, 3]) && requests[0].Directory == false && requests[1].Directory,
-            "Deletion progress must report each current item and route files/folders correctly.");
-        Check(requests.All(request => request.Dialogs == UIOption.AllDialogs && request.Recycle == RecycleOption.SendToRecycleBin &&
-            request.Cancel == UICancelOption.ThrowException), "Every deletion must allow Windows safety dialogs and propagate cancellation.");
 
-        var flagsMethod = typeof(FileSystem).GetMethod("GetOperationFlags", BindingFlags.NonPublic | BindingFlags.Static)!;
-        var internalUi = flagsMethod.GetParameters()[0].ParameterType;
-        int Flags(UIOption dialogs) => Convert.ToInt32(flagsMethod.Invoke(null, [Enum.Parse(internalUi, dialogs.ToString())]));
-        const int noConfirmation = 0x10;
-        Check((Flags(UIOption.OnlyErrorDialogs) & noConfirmation) != 0 && (Flags(requests[0].Dialogs) & noConfirmation) == 0,
-            "The actual VisualBasic runtime must keep FOF_NOCONFIRMATION clear for the chosen deletion UI option.");
+        var owner = new IntPtr(0x1234);
+        var order = new List<int>();
+        var requests = new List<BatchDeleteRequest>();
+        var result = FileOperations.Recycle([first, folder, failure, pending, untouched], owner, order.Add, request =>
+        {
+            requests.Add(request);
+            request.ReportCurrentItem(1);
+            request.ReportCurrentItem(2);
+            request.ReportCurrentItem(3);
+            return new BatchDeleteOutcome(
+                CompletedIndices: [0, 1],
+                Errors: new Dictionary<int, string> { [2] = "simulated access failure" },
+                Canceled: true);
+        });
+        Check(requests.Count == 1,
+            "Multi-item deletion must submit all valid items in a single shell batch so the user confirms only once.");
+        Check(requests[0].Paths.SequenceEqual([first, folder, failure, pending, untouched]) && requests[0].OwnerWindow == owner,
+            "Batch deletion must forward all normalized paths and the owner window handle.");
+        Check(result.Completed == 2 && result.Canceled && result.Remaining.SequenceEqual([failure, pending, untouched]) && result.Errors.Length == 1,
+            "Deletion cancellation must preserve completed count, prior failures and unprocessed items in order.");
+        Check(order.SequenceEqual([0, 1, 2, 3]),
+            "Deletion progress must report initial and per-item indices back to the caller.");
+
+        var flags = requests[0].OperationFlags;
+        Check((flags & FileOperations.FofNoConfirmation) == 0,
+            "Batch shell deletion must keep FOF_NOCONFIRMATION clear so Windows permanent-delete warnings are preserved.");
+        Check((flags & FileOperations.FofAllowUndo) != 0 &&
+              (flags & FileOperations.FofWantNukeWarning) != 0 &&
+              (flags & FileOperations.FofxRecycleOnDelete) != 0 &&
+              (flags & FileOperations.FofxAddUndoRecord) != 0,
+            "Batch shell deletion must enable recycle-bin, undo-record and nuke-warning flags.");
         Check(File.Exists(first) && Directory.Exists(folder) && File.Exists(failure) && File.Exists(pending) && File.Exists(untouched),
             "Deletion checks must never invoke a destructive shell operation.");
 
+        var mixedOrder = new List<int>();
+        BatchDeleteRequest? mixedRequest = null;
+        var mixed = FileOperations.Recycle(["relative.txt", first, first, folder], IntPtr.Zero, mixedOrder.Add, request =>
+        {
+            mixedRequest = request;
+            request.ReportCurrentItem(1);
+            return new BatchDeleteOutcome([0, 1], [], false);
+        });
+        Check(mixedRequest is not null && mixedRequest.Paths.SequenceEqual([first, folder]),
+            "Invalid and duplicate paths must be filtered before submitting the shell batch.");
+        Check(mixedOrder.SequenceEqual([1, 3]) && mixed.Completed == 2 && mixed.Remaining.SequenceEqual(["relative.txt"]) && mixed.Errors.Length == 1,
+            "Progress mapping and results must account for filtered invalid and duplicate entries.");
+
         var skipped = false;
-        var invalid = FileOperations.Recycle(["relative.txt"], _ => { }, (_, _, _, _, _) => skipped = true);
+        var invalid = FileOperations.Recycle(["relative.txt"], IntPtr.Zero, _ => { }, _ => { skipped = true; return new([], [], false); });
         Check(!skipped && invalid.Completed == 0 && invalid.Remaining.Length == 1 && invalid.Errors.Length == 1,
             "Invalid deletion paths must fail before reaching the shell.");
     }

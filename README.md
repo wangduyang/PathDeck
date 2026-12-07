@@ -2,7 +2,7 @@
 
 PathDeck 是面向 Windows 的便携文件管理器，将多标签浏览、跨盘搜索、图像复核与玻璃桌面工具整合在同一个软件中。适合在项目工程、数据集和实验输出之间频繁切换。
 
-**当前稳定版：2.0.0** · [下载 Windows x64 便携版](https://github.com/wangduyang/PathDeck/releases/download/v2.0.0/PathDeck-2.0.0-win-x64.zip) · [发布说明](https://github.com/wangduyang/PathDeck/releases/tag/v2.0.0) · [SHA256 校验文件](https://github.com/wangduyang/PathDeck/releases/download/v2.0.0/SHA256SUMS.txt)
+**当前稳定版：2.0.1** · [下载 Windows x64 便携版](https://github.com/wangduyang/PathDeck/releases/download/v2.0.1/PathDeck-2.0.1-win-x64.zip) · [发布说明](https://github.com/wangduyang/PathDeck/releases/tag/v2.0.1) · [SHA256 校验文件](https://github.com/wangduyang/PathDeck/releases/download/v2.0.1/SHA256SUMS.txt)
 
 ![PathDeck 2.0 文件管理：多标签、固定路径、文件类型与修改时间、右侧多类别标注预览](docs/images/file-manager-2.0.png)
 
@@ -70,11 +70,11 @@ PathDeck 是面向 Windows 的便携文件管理器，将多标签浏览、跨�
 
 ## 下载并运行
 
-1. 下载 [PathDeck-2.0.0-win-x64.zip](https://github.com/wangduyang/PathDeck/releases/download/v2.0.0/PathDeck-2.0.0-win-x64.zip)，完整解压到有写入权限的目录。
+1. 下载 [PathDeck-2.0.1-win-x64.zip](https://github.com/wangduyang/PathDeck/releases/download/v2.0.1/PathDeck-2.0.1-win-x64.zip)，完整解压到有写入权限的目录。
 2. 双击 `PathDeck.exe`。包内已包含 .NET 桌面运行时，无需另装 .NET。
 3. 文件管理右上角齿轮打开“文件管理设置”；托盘右键进入“桌面与任务栏设置…”。
 
-Windows x64 便携版已在 Windows 11 x64 验证。需要核对下载完整性时，对照 [SHA256SUMS.txt](https://github.com/wangduyang/PathDeck/releases/download/v2.0.0/SHA256SUMS.txt) 检查 ZIP 的 SHA256。
+Windows x64 便携版已在 Windows 11 x64 验证。需要核对下载完整性时，对照 [SHA256SUMS.txt](https://github.com/wangduyang/PathDeck/releases/download/v2.0.1/SHA256SUMS.txt) 检查 ZIP 的 SHA256。
 
 ## 设置入口
 
@@ -95,7 +95,7 @@ Windows x64 便携版已在 Windows 11 x64 验证。需要核对下载完整性�
 
 ## 2.0 可靠性与性能改进
 
-- 删除保留 Windows 安全确认与左下角进度；无法回收时，以系统的永久删除提示为准。
+- 多选删除改为单次 Windows Shell 批量操作（`IFileOperation`）：一次确认即可批量删除所选项目，不再逐项弹窗；同时保留左下角进度和无法回收时的 Windows 永久删除安全提示。
 - 当前目录被外部改名或删除后清空失效列表，原路径恢复后继续刷新。
 - Everything 连接错误或超时自动降级，清空旧分页并同步搜索引擎与范围提示。
 - 编辑状态绑定源图内容与尺寸，避免旧标注静默套到新图；支持识别同尺寸、同修改时间的内容替换。
@@ -105,7 +105,8 @@ Windows x64 便携版已在 Windows 11 x64 验证。需要核对下载完整性�
 <details>
 <summary>此前版本</summary>
 
-[1.0.7](https://github.com/wangduyang/PathDeck/releases/tag/v1.0.7) 引入液态玻璃风格与离线图文使用说明；2.0 将桌面工具整合进同一个软件，并更新了共享外观与设置入口。
+- [2.0.0](https://github.com/wangduyang/PathDeck/releases/tag/v2.0.0) 将原 TaskGlass 整合进 PathDeck，统一共享玻璃外观、设置入口与 32 条核心回归检查。
+- [1.0.7](https://github.com/wangduyang/PathDeck/releases/tag/v1.0.7) 引入液态玻璃风格与离线图文使用说明。
 
 </details>
 
